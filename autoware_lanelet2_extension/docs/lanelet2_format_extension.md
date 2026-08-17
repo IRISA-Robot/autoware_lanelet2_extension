@@ -110,6 +110,85 @@ Here is an example of osm syntax for lanelets in intersections.
 
 Following tags are optional tags that you may want to add depending on how you want to use your map in Autoware.
 
+### Bidirectional Driving (`one_way` + `bidirectional_driving`)
+
+Some vehicle platforms (e.g. small sidewalk/indoor robots) need to legitimately
+drive a lanelet in both directions along the same centerline, rather than
+relying on a pair of separate forward-only lanelets. Two tags work together
+to opt a lanelet into this behavior; **both are required**, and they gate two
+different layers:
+
+- `one_way` (lanelet2-standard tag, already documented above for
+  intersection lanelets): setting `one_way=no` on a lanelet is the tag
+  lanelet2's own `TrafficRules`/`RoutingGraph` layer reads to decide whether
+  to build a routing-graph edge for the *inverted* view of that lanelet
+  (`lanelet::ConstLanelet::invert()`) as well as the forward view. This is
+  stock lanelet2 behavior, not an Autoware extension — `one_way=no` on a
+  lanelet has always meant "passable in both orientations" to
+  `lanelet2_routing`. Until now, no code in `autoware_lanelet2_extension` or
+  `autoware_route_handler` actually consumed this to build a reverse route,
+  so the tag was effectively inert; this documentation becomes load-bearing
+  now that `RouteHandler` is being updated to make use of it. The mechanism
+  itself (inverted routing-graph edges + auto-flipping `centerline()`) is
+  confirmed working end-to-end by
+  `autoware_lanelet2_extension/test/src/test_bidirectional_invert_spike.cpp`,
+  which builds a routing graph the same way `RouteHandler::setMap()` does and
+  verifies both the inverted traversal and the flipped centerline.
+- `bidirectional_driving` (**Autoware-only**, not a lanelet2-standard tag):
+  set to `yes` to mark a lanelet as an intentional, reviewed candidate for
+  reverse-direction routing by Autoware's planning stack. `one_way=no` alone
+  only tells lanelet2 the *graph edge can exist*; it says nothing about
+  whether Autoware's planners are safe to use it that way. Requiring this
+  second, narrow policy tag keeps reverse-routing strictly opt-in per
+  corridor — it does not silently activate on every `one_way=no` lanelet in
+  a map (some of which may be tagged `one_way=no` for reasons unrelated to
+  this feature, e.g. shared bidirectional-traffic lanes handled by a
+  different module). A lanelet is only a reverse-route candidate when it
+  carries **both** `one_way=no` and `bidirectional_driving=yes`.
+
+Here is an example of a lanelet tagged for bidirectional driving:
+
+```xml
+<relation id='1002' visible='true' version='1'>
+  <member type='way' ref='2002' role='left' />
+  <member type='way' ref='2003' role='right' />
+  <tag k='location' v='urban' />
+  <tag k='one_way' v='no' />
+  <tag k='bidirectional_driving' v='yes' />
+  <tag k='subtype' v='road' />
+  <tag k='type' v='lanelet' />
+</relation>
+```
+
+#### Regulatory element gating is per-module, not a blanket map constraint
+
+A `bidirectional_driving=yes` lanelet is **not** required to be free of all
+regulatory elements. `stop_line`, `detection_area`, `walkway`, and
+`road_crossing` regulatory elements are permitted on a bidirectional-tagged
+lanelet, because their `behavior_velocity_planner` modules are being made
+direction-aware as part of this same migration.
+
+However, a bidirectional-tagged lanelet **must not** carry any of the
+following regulatory element types, which remain out of scope for
+reverse-direction travel (their modules are off for this robot and have not
+been audited for correctness when the reference path is reversed):
+
+- `traffic_light`
+- `intersection`
+- `roundabout`
+- `crosswalk`
+- `blind_spot`
+- `no_stopping_area`
+- `virtual_traffic_light`
+- `occlusion_spot`
+- `speed_bump`
+
+A load-time validation check (in `autoware_lanelet2_extension`'s map
+validators, or a `RouteHandler`/`mission_planner` startup sanity check) is
+expected to reject or warn when a `bidirectional_driving=yes` lanelet carries
+one of these deferred regulatory element types, so violations are caught
+before a route is planned rather than mishandled silently at runtime.
+
 ### Local Coordinate Expression
 
 Sometimes users might want to create Lanelet2 maps that are not georeferenced.
