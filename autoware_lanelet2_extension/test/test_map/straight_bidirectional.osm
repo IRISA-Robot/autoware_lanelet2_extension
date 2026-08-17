@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Phase 0 bidirectional-driving spike test map.
+
+  Hand-authored straight sequence of 3 lanelets (10 m each, 3.5 m wide),
+  all tagged one_way=no. No regulatory elements.
+
+  Lat/lon values were derived deterministically from UTM zone 54N
+  coordinates (easting base 500050, northing base 3900050 -- offset by 50 m
+  from the nearest 100km-grid boundary, see below) so that
+  autoware_lanelet2_extension's MGRSProjector, which computes
+  local_{x,y} = fmod(utm_{x,y}, 1e5), reprojects each node back to the
+  intended local_x/local_y offsets below, via GeographicLib's GeoConvert
+  utility. This keeps the map self-consistent without needing a running ROS
+  node.
+
+  NOTE: the base coordinates are deliberately offset by +50 from an exact
+  multiple of 1e5 (rather than sitting exactly on the 100km-grid boundary).
+  fmod() near an exact boundary is extremely sensitive to the sub-nanometer
+  floating-point rounding introduced by the lat/lon round trip, and an
+  on-the-boundary base was observed to make some nodes wrap to ~100000
+  instead of ~0. All local_x/local_y values below are relative to this
+  +50 m offset (e.g. local_x=50.0 is the map-local origin).
+
+  Boundary geometry (physical location, before lanelet2's own left/right
+  bound-alignment pass in AutowareOsmParser::parse() -> geometry::align()):
+    y=50   (south / "right of travel" for +x driving direction):
+      way 101 (nodes 1,2 = 50,50 -> 60,50), way 102 (nodes 2,3), way 103
+      (nodes 3,4 = 70,50 -> 80,50)
+    y=53.5 (north / "left of travel" for +x driving direction):
+      way 104 (nodes 5,6 = 50,53.5 -> 60,53.5), way 105 (nodes 6,7), way 106
+      (nodes 7,8 = 70,53.5 -> 80,53.5)
+
+  Each lanelet relation's "left" member is deliberately assigned the
+  y=53.5 way and "right" the y=50 way, matching standard right-hand-traffic
+  convention for a +x driving direction (left=north, right=south). Getting
+  this backwards makes AutowareOsmParser's align() step silently flip both
+  bounds' point order to restore a consistent winding, which reverses the
+  lanelet's forward direction from what its node ordering suggests --
+  learned the hard way while authoring this map; keep left/right assignment
+  consistent with the physical layout above if this file is ever edited.
+
+  Resulting forward-view geometry: 1001 (x:50->60) -> 1002 (x:60->70) ->
+  1003 (x:70->80), i.e. driving direction is +x, consistent across all
+  three lanelets.
+
+  Lanelet 1001: left=way 104 (north bound, L0-L1), right=way 101 (south bound, L0-L1)
+  Lanelet 1002: left=way 105 (north bound, L1-L2), right=way 102 (south bound, L1-L2)
+  Lanelet 1003: left=way 106 (north bound, L2-L3), right=way 103 (south bound, L2-L3)
+-->
+<osm generator="phase0-spike-handauthored">
+  <MetaInfo format_version="1" map_version="1"/>
+
+  <node id="1" lat="35.24352856470658" lon="141.00054956847316">
+    <tag k="local_x" v="50.0"/>
+    <tag k="local_y" v="50.0"/>
+    <tag k="ele" v="0"/>
+  </node>
+  <node id="2" lat="35.24352856415758" lon="141.00065948216780">
+    <tag k="local_x" v="60.0"/>
+    <tag k="local_y" v="50.0"/>
+    <tag k="ele" v="0"/>
+  </node>
+  <node id="3" lat="35.24352856350876" lon="141.00076939586242">
+    <tag k="local_x" v="70.0"/>
+    <tag k="local_y" v="50.0"/>
+    <tag k="ele" v="0"/>
+  </node>
+  <node id="4" lat="35.24352856276013" lon="141.00087930955704">
+    <tag k="local_x" v="80.0"/>
+    <tag k="local_y" v="50.0"/>
+    <tag k="ele" v="0"/>
+  </node>
+
+  <node id="5" lat="35.24356012448182" lon="141.00054956868610">
+    <tag k="local_x" v="50.0"/>
+    <tag k="local_y" v="53.5"/>
+    <tag k="ele" v="0"/>
+  </node>
+  <node id="6" lat="35.24356012393282" lon="141.00065948242332">
+    <tag k="local_x" v="60.0"/>
+    <tag k="local_y" v="53.5"/>
+    <tag k="ele" v="0"/>
+  </node>
+  <node id="7" lat="35.24356012328400" lon="141.00076939616051">
+    <tag k="local_x" v="70.0"/>
+    <tag k="local_y" v="53.5"/>
+    <tag k="ele" v="0"/>
+  </node>
+  <node id="8" lat="35.24356012253537" lon="141.00087930989773">
+    <tag k="local_x" v="80.0"/>
+    <tag k="local_y" v="53.5"/>
+    <tag k="ele" v="0"/>
+  </node>
+
+  <way id="101">
+    <nd ref="1"/>
+    <nd ref="2"/>
+    <tag k="type" v="line_thin"/>
+    <tag k="subtype" v="dashed"/>
+  </way>
+  <way id="102">
+    <nd ref="2"/>
+    <nd ref="3"/>
+    <tag k="type" v="line_thin"/>
+    <tag k="subtype" v="dashed"/>
+  </way>
+  <way id="103">
+    <nd ref="3"/>
+    <nd ref="4"/>
+    <tag k="type" v="line_thin"/>
+    <tag k="subtype" v="dashed"/>
+  </way>
+
+  <way id="104">
+    <nd ref="5"/>
+    <nd ref="6"/>
+    <tag k="type" v="line_thin"/>
+    <tag k="subtype" v="dashed"/>
+  </way>
+  <way id="105">
+    <nd ref="6"/>
+    <nd ref="7"/>
+    <tag k="type" v="line_thin"/>
+    <tag k="subtype" v="dashed"/>
+  </way>
+  <way id="106">
+    <nd ref="7"/>
+    <nd ref="8"/>
+    <tag k="type" v="line_thin"/>
+    <tag k="subtype" v="dashed"/>
+  </way>
+
+  <relation id="1001">
+    <member type="way" role="left" ref="104"/>
+    <member type="way" role="right" ref="101"/>
+    <tag k="type" v="lanelet"/>
+    <tag k="subtype" v="road"/>
+    <tag k="location" v="urban"/>
+    <tag k="one_way" v="no"/>
+    <tag k="speed_limit" v="30"/>
+  </relation>
+  <relation id="1002">
+    <member type="way" role="left" ref="105"/>
+    <member type="way" role="right" ref="102"/>
+    <tag k="type" v="lanelet"/>
+    <tag k="subtype" v="road"/>
+    <tag k="location" v="urban"/>
+    <tag k="one_way" v="no"/>
+    <tag k="speed_limit" v="30"/>
+  </relation>
+  <relation id="1003">
+    <member type="way" role="left" ref="106"/>
+    <member type="way" role="right" ref="103"/>
+    <tag k="type" v="lanelet"/>
+    <tag k="subtype" v="road"/>
+    <tag k="location" v="urban"/>
+    <tag k="one_way" v="no"/>
+    <tag k="speed_limit" v="30"/>
+  </relation>
+</osm>

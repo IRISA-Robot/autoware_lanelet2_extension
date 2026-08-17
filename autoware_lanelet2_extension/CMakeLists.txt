@@ -65,6 +65,12 @@ if(BUILD_TESTING)
   target_link_libraries(route-test ${PROJECT_NAME}_lib)
   ament_add_ros_isolated_gtest(normalize-radian test/src/test_normalize_radian.cpp)
   target_link_libraries(normalize-radian ${PROJECT_NAME}_lib)
+
+  # Phase 0 de-risking spike for the "bidirectional driving" migration.
+  # See bidirectional_plan/02-phase0-spike.md.
+  ament_add_ros_isolated_gtest(
+    bidirectional-invert-spike-test test/src/test_bidirectional_invert_spike.cpp)
+  target_link_libraries(bidirectional-invert-spike-test ${PROJECT_NAME}_lib)
 endif()
 
-ament_auto_package()
+ament_auto_package(INSTALL_TO_SHARE test/test_map)
