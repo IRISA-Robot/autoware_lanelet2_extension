@@ -26,6 +26,7 @@
 #include <lanelet2_core/primitives/Point.h>
 #include <lanelet2_routing/Forward.h>
 
+#include <functional>
 #include <map>
 
 namespace lanelet::utils
@@ -44,6 +45,20 @@ lanelet::ConstLineString3d getRightBoundWithOffset(
   const lanelet::ConstLanelet & lanelet_obj, const double offset, const double resolution = 5.0);
 lanelet::ConstLineString3d getLeftBoundWithOffset(
   const lanelet::ConstLanelet & lanelet_obj, const double offset, const double resolution = 5.0);
+
+// @brief build a centerline-like reference line for the lanelet whose lateral offset from the
+// true centerline varies along the lanelet's arc length, per a caller-supplied ratio profile.
+// Used to implement the "prefer_lateral_ratio" lanelet tag (see
+// prefer_lateral_ratio_plan/tagging-instructions.md): -1.0 = full left, 0.0 = centerline,
+// +1.0 = full right (right-positive), scaled per-point by that point's local lane half-width.
+// @param lanelet_obj lanelet to compute the ratio-biased centerline for.
+// @param ratio_at_s function returning the desired ratio in [-1.0, 1.0] at a given arc length
+// (meters) measured along the (unbiased) centerline from its start point.
+// @param resolution resampling resolution of the left/right bounds, in meters.
+lanelet::ConstLineString3d getCenterlineWithRatioProfile(
+  const lanelet::ConstLanelet & lanelet_obj,
+  const std::function<double(double /*arc_length_along_lanelet*/)> & ratio_at_s,
+  const double resolution = 5.0);
 
 lanelet::ConstLanelet getExpandedLanelet(
   const lanelet::ConstLanelet & lanelet_obj, const double left_offset, const double right_offset);

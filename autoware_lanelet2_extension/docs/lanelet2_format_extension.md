@@ -189,6 +189,63 @@ expected to reject or warn when a `bidirectional_driving=yes` lanelet carries
 one of these deferred regulatory element types, so violations are caught
 before a route is planned rather than mishandled silently at runtime.
 
+### Preferred Lateral Bias (`prefer_lateral_ratio` + `prefer_lateral_ratio_reverse`)
+
+By default, Autoware builds the planning reference path from a lanelet's
+dead-center centerline (`RouteHandler::getCenterLinePath`). Some corridors
+benefit from intentionally biasing that reference path toward one side of the
+lane — e.g. to habitually hug one side, leaving room for a known recurring
+obstacle — without touching the lanelet's actual centerline/bound geometry.
+The `prefer_lateral_ratio` tag (**Autoware-only**, not a lanelet2-standard
+tag) expresses this bias:
+
+- `prefer_lateral_ratio` (optional, per lanelet): a value in `[-1.0, 1.0]`,
+  where `-1.0` = full left, `0.0` = centerline (default when the tag is
+  absent), `+1.0` = full right. This matches this codebase's existing
+  right-positive steering convention. The ratio scales the lateral offset by
+  the lane's local half-width at each point along the lanelet, so the same
+  ratio produces a proportionally consistent bias regardless of lane width.
+  This tag only affects the *planning* reference path, not the raw lanelet
+  centerline/bound geometry used elsewhere (drivable area, lane departure
+  checking, etc. are unaffected).
+- `prefer_lateral_ratio_reverse` (optional, only meaningful on
+  `bidirectional_driving` lanelets): `prefer_lateral_ratio` is always
+  authored relative to the lanelet's native/authored (forward) direction.
+  When that same physical lane is traversed backward, lanelet2's own
+  `inverted()` semantics already swap and reverse the left/right bound
+  geometry (`ConstLanelet::leftBound()`/`rightBound()`), so the reference-
+  path builder's left-to-right vector naturally points the opposite physical
+  direction on an inverted lanelet. Because of this, by default the
+  effective ratio used in reverse is the **same numeric value** as
+  `prefer_lateral_ratio` (no extra negation) — this naturally produces a
+  **mirrored physical bias** (the opposite physical side of the lane) in
+  reverse, for free, without any manual sign flip. If the desired
+  reverse-direction bias is NOT simply this natural mirror of the forward
+  bias (e.g. a deliberately asymmetric bias), a map author can set
+  `prefer_lateral_ratio_reverse` explicitly to override the default.
+
+Transitions between a tagged lanelet and its untagged (or differently
+tagged) neighbors are smoothed — the bias ramps in/out over a blend distance
+(default ~4m) at each lanelet boundary rather than snapping abruptly.
+
+Here is an example of a lanelet tagged with a lateral bias:
+
+```xml
+<relation id='1003' visible='true' version='1'>
+  <member type='way' ref='2004' role='left' />
+  <member type='way' ref='2005' role='right' />
+  <tag k='location' v='urban' />
+  <tag k='subtype' v='road' />
+  <tag k='type' v='lanelet' />
+  <tag k='prefer_lateral_ratio' v='0.5' />
+  <tag k='prefer_lateral_ratio_reverse' v='-0.3' />
+</relation>
+```
+
+See `prefer_lateral_ratio_plan/tagging-instructions.md` (repository root)
+for map-authoring guidance, including a safety caveat about extreme ratio
+values.
+
 ### Local Coordinate Expression
 
 Sometimes users might want to create Lanelet2 maps that are not georeferenced.

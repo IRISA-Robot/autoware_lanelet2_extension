@@ -365,6 +365,57 @@ lanelet::ConstLineString3d getCenterlineWithOffset(
   return static_cast<lanelet::ConstLineString3d>(centerline);
 }
 
+lanelet::ConstLineString3d getCenterlineWithRatioProfile(
+  const lanelet::ConstLanelet & lanelet_obj,
+  const std::function<double(double)> & ratio_at_s, const double resolution)
+{
+  // Get length of longer border
+  const double left_length =
+    static_cast<double>(lanelet::geometry::length(lanelet_obj.leftBound()));
+  const double right_length =
+    static_cast<double>(lanelet::geometry::length(lanelet_obj.rightBound()));
+  const double longer_distance = (left_length > right_length) ? left_length : right_length;
+  const int num_segments = std::max(static_cast<int>(ceil(longer_distance / resolution)), 1);
+
+  // Resample points
+  const auto left_points = resamplePoints(lanelet_obj.leftBound(), num_segments);
+  const auto right_points = resamplePoints(lanelet_obj.rightBound(), num_segments);
+
+  // Create ratio-biased centerline
+  lanelet::LineString3d centerline(lanelet::utils::getId());
+  double s = 0.0;
+  lanelet::BasicPoint3d prev_center_basic_point;
+  for (int i = 0; i < num_segments + 1; i++) {
+    const auto center_basic_point = (right_points.at(i) + left_points.at(i)) / 2;
+
+    if (i > 0) {
+      s += (center_basic_point - prev_center_basic_point).norm();
+    }
+    prev_center_basic_point = center_basic_point;
+
+    // Half-width of the lane at this point, computed from the (not-yet-normalized) left-right
+    // span before it gets reduced to a unit direction vector below.
+    const double half_width_i = (left_points.at(i) - right_points.at(i)).norm() / 2.0;
+
+    const auto vec_right_2_left = (left_points.at(i) - right_points.at(i)).normalized();
+
+    // Sign convention: vec_right_2_left points from the right bound toward the left bound, so a
+    // positive offset along it moves a point LEFT. Our ratio convention is right-positive
+    // (-1.0 = full left, +1.0 = full right), which is the OPPOSITE sign -- hence the negation
+    // here. Getting this backwards makes the tag steer the wrong way.
+    const double ratio_i = ratio_at_s(s);
+    const double offset_i = -ratio_i * half_width_i;
+
+    const auto offset_center_basic_point = center_basic_point + vec_right_2_left * offset_i;
+
+    const lanelet::Point3d center_point(
+      lanelet::utils::getId(), offset_center_basic_point.x(), offset_center_basic_point.y(),
+      offset_center_basic_point.z());
+    centerline.push_back(center_point);
+  }
+  return static_cast<lanelet::ConstLineString3d>(centerline);
+}
+
 lanelet::ConstLineString3d getRightBoundWithOffset(
   const lanelet::ConstLanelet & lanelet_obj, const double offset, const double resolution)
 {
