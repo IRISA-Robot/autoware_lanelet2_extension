@@ -246,6 +246,47 @@ See `prefer_lateral_ratio_plan/tagging-instructions.md` (repository root)
 for map-authoring guidance, including a safety caveat about extreme ratio
 values.
 
+### Narrow Lane (`narrow_lane`)
+
+Some lanelets are simply too narrow for `static_obstacle_avoidance` to ever
+safely shift the ego path in-lane around an obstacle — e.g. corridors barely
+wider than the vehicle, or lanes where two objects standing on opposite sides
+would require squeezing between them with no real margin left. Rather than
+relying solely on `static_obstacle_avoidance`'s per-object road-width margin
+checks to happen to reject every case in such a lanelet, `narrow_lane`
+(**Autoware-only**, not a lanelet2-standard tag) lets a map author declare the
+lanelet itself off-limits to in-lane avoidance shifting:
+
+- `narrow_lane` (optional, per lanelet): set to `yes` to mark the lanelet as
+  too narrow for safe in-lane avoidance. When an avoidance-target object's
+  position falls inside a lanelet tagged `narrow_lane=yes`,
+  `static_obstacle_avoidance_module` unconditionally returns no avoidance
+  margin for that object (equivalent to "not avoidable"), instead of running
+  its usual road-width-based margin computation. Ego does not shift laterally
+  around the object in that lanelet.
+- Objects inside a `narrow_lane` lanelet still receive a stopping response:
+  `autoware_motion_velocity_obstacle_stop_module` checks the same tag
+  independently and applies its own dedicated `narrow_lane_margin` lateral
+  margin (see `obstacle_stop.obstacle_filtering.lateral_margin.narrow_lane_margin`)
+  instead of the module's normal nominal margin when deciding whether the
+  object is close enough to the trajectory to warrant a stop. In other words,
+  `narrow_lane=yes` trades "avoid it" for "stop for it, with a margin tuned
+  for this narrow lanelet" — it does not turn off obstacle handling
+  altogether.
+
+Here is an example of a lanelet tagged as a narrow lane:
+
+```xml
+<relation id='1004' visible='true' version='1'>
+  <member type='way' ref='2006' role='left' />
+  <member type='way' ref='2007' role='right' />
+  <tag k='location' v='urban' />
+  <tag k='subtype' v='road' />
+  <tag k='type' v='lanelet' />
+  <tag k='narrow_lane' v='yes' />
+</relation>
+```
+
 ### Local Coordinate Expression
 
 Sometimes users might want to create Lanelet2 maps that are not georeferenced.
